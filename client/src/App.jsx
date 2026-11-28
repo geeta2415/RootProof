@@ -11,6 +11,7 @@ import MyProjects from './pages/MyProjects';
 import VerifierQueue from './pages/VerifierQueue';
 import OwnerPurchases from './pages/OwnerPurchases';
 import VerifierReview from './pages/VerifierReview';
+import Profile from './pages/Profile';
 
 export default function App() {
   return (
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/owner/purchases" element={<ProtectedRoute roles={['owner']}><OwnerPurchases /></ProtectedRoute>} />
         <Route path="/verifier/queue" element={<ProtectedRoute roles={['verifier']}><VerifierQueue /></ProtectedRoute>} />
         <Route path="/verifier/review/:id" element={<ProtectedRoute roles={['verifier']}><VerifierReview /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
