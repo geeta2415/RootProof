@@ -4,7 +4,6 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db');
 const { authenticate } = require('../middleware/auth');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const router = express.Router();
 
 function makeToken(user) {
@@ -141,11 +140,11 @@ router.post('/forgot-password', async (req, res) => {
       return res.json(resetResponse);
     }
 
-    const smtpUser = process.env.SMTP_USER;
-    const smtpPassword = process.env.SMTP_PASS;
+    const brevoApiKey = process.env.BREVO_API_KEY;
+    const senderEmail = process.env.EMAIL_FROM;
 
-    if (!smtpUser || !smtpPassword) {
-      console.error('Password reset email is not configured: SMTP credentials are missing.');
+    if (!brevoApiKey || !senderEmail) {
+      console.error('Password reset email is not configured: Brevo settings are missing.');
       return res.json(resetResponse);
     }
 
@@ -169,33 +168,36 @@ router.post('/forgot-password', async (req, res) => {
     const resetUrl = new URL('/reset-password', clientUrl);
     resetUrl.searchParams.set('token', token);
 
-    const port = Number(process.env.SMTP_PORT || 465);
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port,
-      secure: process.env.SMTP_SECURE
-        ? process.env.SMTP_SECURE === 'true'
-        : port === 465,
-      auth: {
-        user: smtpUser,
-        pass: smtpPassword,
+  try {
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+      accept: 'application/json',
+      'api-key': brevoApiKey,
+      'content-type': 'application/json',
       },
+      body: JSON.stringify({
+        sender: {
+        name: process.env.EMAIL_FROM_NAME || 'RootProof',
+        email: senderEmail,
+        },
+        to: [{ email: userEmail }],
+        subject: 'Reset your RootProof password',
+        textContent: `Use this link to reset your RootProof password. It expires in one hour: ${resetUrl}`,
+      }),
     });
 
-    try {
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || smtpUser,
-        to: userEmail,
-        subject: 'Reset your RootProof password',
-        text: `Use this link to reset your RootProof password. It expires in one hour: ${resetUrl}`,
-      });
-    } catch (mailError) {
+    if (!response.ok) {
+      const details = await response.text();
+      throw new Error(`Brevo returned ${response.status}: ${details}`);
+    }
+  }catch (mailError) {
       await pool.query(
         'DELETE FROM password_reset_tokens WHERE email = $1 AND token_hash = $2',
         [userEmail, tokenHash]
       );
       console.error('Password reset email failed:', mailError.message);
-    }
+    } 
 
     return res.json(resetResponse);
   } catch (err) {
