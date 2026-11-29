@@ -24,7 +24,9 @@ export default function Dashboard() {
       )}
       {user?.role === 'owner' && <p><Link to="/my-projects">Manage my projects</Link></p>}
       {user?.role === 'owner' && <p><Link to="/owner/purchases">Purchases and proof uploads</Link></p>}
-{user?.role === 'verifier' && <p><Link to="/verifier/queue">Review pending submissions</Link></p>}
+      {user?.role === 'verifier' && <p><Link to="/verifier/queue">Review pending submissions</Link></p>}
+      <p><Link to="/profile">Edit profile</Link></p>
+      <p><Link to="/change-password">Change password</Link></p>
       <button onClick={handleLogout}>Log out</button>
     </div>
   );
