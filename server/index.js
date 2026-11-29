@@ -9,6 +9,7 @@ const projectRoutes = require('./routes/projects');
 const verifierRoutes = require('./routes/verifier');
 const pool = require('./db');
 const ownerRoutes = require('./routes/owner');
+const profileRoutes = require('./routes/profile');
 
 const app = express();
 app.use(cors());
@@ -18,6 +19,7 @@ app.use('/api/browse', browseRoutes);
 app.use('/api/purchases', purchaseRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/verifier', verifierRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.use('/api/owner', ownerRoutes);
 
