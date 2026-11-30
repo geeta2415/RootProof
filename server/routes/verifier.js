@@ -66,7 +66,9 @@ router.get('/submissions/:id', authenticate, requireRole('verifier'), async (req
     res.status(500).json({ error: 'Failed to load submission' });
   }
 });
-// US-23: approve a submission
+
+
+// US-23: approve a submission (also finishes the certificate if a purchase is stuck at verified)
 router.post('/submissions/:id/approve', authenticate, requireRole('verifier'), async (req, res) => {
   const { id } = req.params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) {
@@ -94,23 +96,30 @@ router.post('/submissions/:id/approve', authenticate, requireRole('verifier'), a
     }
 
     const row = found.rows[0];
-    if (row.submission_status !== 'pending' || row.purchase_status !== 'under_review') {
+    purchaseId = row.purchase_id;
+
+    const isFirstApproval =
+      row.submission_status === 'pending' && row.purchase_status === 'under_review';
+    const isRetry =
+      row.submission_status === 'approved' && row.purchase_status === 'verified';
+
+    if (!isFirstApproval && !isRetry) {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'This submission cannot be approved' });
     }
 
-    purchaseId = row.purchase_id;
-
-    await client.query(
-      `UPDATE verification_submissions
-          SET status = 'approved', verifier_id = $1, reviewed_at = NOW()
-        WHERE id = $2`,
-      [req.user.id, id]
-    );
-    await client.query(
-      `UPDATE purchase_records SET status = 'verified' WHERE id = $1`,
-      [purchaseId]
-    );
+    if (isFirstApproval) {
+      await client.query(
+        `UPDATE verification_submissions
+            SET status = 'approved', verifier_id = $1, reviewed_at = NOW()
+          WHERE id = $2`,
+        [req.user.id, id]
+      );
+      await client.query(
+        `UPDATE purchase_records SET status = 'verified' WHERE id = $1`,
+        [purchaseId]
+      );
+    }
 
     await client.query('COMMIT');
   } catch (err) {
@@ -121,8 +130,8 @@ router.post('/submissions/:id/approve', authenticate, requireRole('verifier'), a
     client.release();
   }
 
-  // Certificate step (Sausan's function). If it is missing or fails,
-  // the purchase stays verified and the verifier can retry.
+  // Certificate step (Sausan's function). If it fails, the purchase stays
+  // verified and approving the same submission again retries this step.
   let generateCertificate = null;
   try {
     ({ generateCertificate } = require('../services/certificate'));
@@ -149,10 +158,11 @@ router.post('/submissions/:id/approve', authenticate, requireRole('verifier'), a
   } catch (err) {
     console.error(err);
     res.status(500).json({
-      error: 'Approved, but the certificate failed. The purchase stays verified; retry later.',
+      error: 'Approved, but the certificate failed. The purchase stays verified; approve again to retry.',
     });
   }
 });
+
 // US-24: reject a submission with a written reason
 router.post('/submissions/:id/reject', authenticate, requireRole('verifier'), async (req, res) => {
   const { id } = req.params;
