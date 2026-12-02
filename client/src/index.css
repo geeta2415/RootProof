@@ -704,3 +704,10 @@ body[data-page='login'] input {
     font-size: 1.05rem;
   }
 }
+
+
+
+/* Top bar acts as a home button */
+body::before {
+  cursor: pointer;
+}
