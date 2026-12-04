@@ -189,8 +189,8 @@ for (const role of Object.keys(accounts)) {
         });
       });
 
-      await t.test('purchase history contains safe, visible purchase fields', async () => {
-        const result = await request('/api/purchases/mine', { token });
+      await t.test('purchase history contains safe, visible purchase fields', async (t) => {
+                const result = await request('/api/purchases/mine', { token });
         assert.equal(result.status, 200);
         assert.ok(Array.isArray(result.body));
         for (const purchase of result.body) {
